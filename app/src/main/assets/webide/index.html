@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MaixSnap Web IDE — Snapdragon MaixCAM 2 Studio</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #131a26;
+    --panel2: #192233;
+    --border: #253249;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; height: 100vh; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  header {
+    height: 48px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 14px; gap: 10px;
+  }
+  .brand { font-weight: 700; font-size: 15px; letter-spacing: .3px; color: var(--accent); }
+  .pill {
+    font-size: 11px; padding: 3px 8px; border-radius: 999px;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .pill.ok { color: #86efac; border-color: #166534; background: #052e16; }
+  .spacer { flex: 1; }
+  button, select {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-weight: 600;
+  }
+  button:hover { border-color: var(--accent); }
+  button.run { background: #15803d; border-color: #22c55e; color: #fff; }
+  button.stop { background: #b91c1c; border-color: #ef4444; color: #fff; }
+  main { flex: 1; display: grid; grid-template-columns: 230px 1fr 420px; min-height: 0; }
+  .sidebar {
+    background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tabs button {
+    flex: 1; border: none; border-radius: 0; background: transparent;
+    padding: 9px; color: var(--muted); border-bottom: 2px solid transparent;
+  }
+  .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .file-list { flex: 1; overflow-y: auto; padding: 6px; }
+  .file-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 8px; border-radius: 6px; cursor: pointer; font-size: 12.5px; margin-bottom: 2px;
+  }
+  .file-item:hover, .file-item.active { background: var(--panel2); color: var(--accent); }
+  .file-size { font-size: 10px; color: var(--muted); }
+  .sidebar-actions {
+    padding: 8px; border-top: 1px solid var(--border); display: flex; gap: 6px;
+  }
+  .sidebar-actions button { flex: 1; padding: 6px; font-size: 11px; }
+  .editor-pane { display: flex; flex-direction: column; min-height: 0; }
+  .editor-bar {
+    height: 34px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 12px; gap: 8px; font-size: 12px; color: var(--muted);
+  }
+  #code {
+    flex: 1; width: 100%; resize: none; border: none; outline: none;
+    background: #0d131f; color: #e2e8f0; padding: 14px;
+    font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    font-size: 13px; line-height: 1.5; tab-size: 4;
+  }
+  .right-pane {
+    background: var(--panel); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .preview-box {
+    background: #05070c; aspect-ratio: 4/3; width: 100%; position: relative;
+    display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--border);
+    user-select: none; overflow: hidden;
+  }
+  #preview {
+    max-width: 100%; max-height: 100%; object-fit: contain; cursor: crosshair; display: block;
+  }
+  .preview-overlay {
+    position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; pointer-events: none;
+  }
+  .term-header {
+    padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 11px;
+    color: var(--muted); display: flex; justify-content: space-between; align-items: center;
+  }
+  #terminal {
+    flex: 1; overflow-y: auto; padding: 10px; background: #090d14;
+    font-family: "JetBrains Mono", Consolas, monospace; font-size: 11.5px;
+    line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+  }
+  .log-err { color: #f87171; }
+  .log-sys { color: #38bdf8; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">⚡ MaixSnap IDE</span>
+  <span id="socPill" class="pill">Snapdragon</span>
+  <span id="npuPill" class="pill ok">QNN HTP</span>
+  <span id="fpsPill" class="pill">0.0 FPS</span>
+  <span id="msPill" class="pill">0.0 ms</span>
+  <div class="spacer"></div>
+  <select id="backendSel" title="Snapdragon AI Accelerator">
+    <option value="qnn_htp">QNN HTP (Hexagon NPU)</option>
+    <option value="qnn_gpu">QNN GPU (Adreno)</option>
+    <option value="nnapi">Android NNAPI</option>
+    <option value="cpu">XNNPACK CPU</option>
+  </select>
+  <button onclick="saveCurrent()">Save</button>
+  <button class="run" onclick="runCode()">▶ Run (Ctrl+Enter)</button>
+  <button class="stop" onclick="stopCode()">■ Stop</button>
+</header>
+
+<main>
+  <aside class="sidebar">
+    <div class="tabs">
+      <button id="tabScripts" class="active" onclick="switchDir('scripts')">Scripts</button>
+      <button id="tabModels" onclick="switchDir('models')">/root/models</button>
+    </div>
+    <div id="fileList" class="file-list"></div>
+    <div class="sidebar-actions">
+      <button onclick="newFile()">+ New</button>
+      <button onclick="document.getElementById('fileUpload').click()">↑ Upload</button>
+      <input id="fileUpload" type="file" style="display:none" multiple onchange="uploadFiles(this.files)" />
+    </div>
+  </aside>
+
+  <section class="editor-pane">
+    <div class="editor-bar">
+      <span id="activeFileName">01_camera_hud.py</span>
+      <span class="spacer"></span>
+      <span>MaixPy v4 / MaixCAM 2 Compatible Python</span>
+    </div>
+    <textarea id="code" spellcheck="false"></textarea>
+  </section>
+
+  <section class="right-pane">
+    <div class="preview-box" id="previewBox">
+      <img id="preview" alt="Live MaixCAM Vision Preview" />
+      <div class="preview-overlay">
+        <span id="runStatePill" class="pill">Idle</span>
+      </div>
+    </div>
+    <div class="term-header">
+      <span>DEVICE TERMINAL (stdout / stderr)</span>
+      <button style="padding:2px 8px;font-size:10px" onclick="document.getElementById('terminal').innerHTML=''">Clear</button>
+    </div>
+    <div id="terminal"></div>
+  </section>
+</main>
+
+<script>
+let currentDir = 'scripts';
+let currentFile = '01_camera_hud.py';
+let ws = null;
+let lastBlobUrl = null;
+let dragging = false;
+
+function appendLog(line) {
+  const term = document.getElementById('terminal');
+  const div = document.createElement('div');
+  if (line.includes('ERROR') || line.includes('Traceback') || line.startsWith('[stderr]')) div.className = 'log-err';
+  else if (line.startsWith('>>>') || line.startsWith('<<<') || line.startsWith('[MaixSnap]')) div.className = 'log-sys';
+  div.textContent = line;
+  term.appendChild(div);
+  term.scrollTop = term.scrollHeight;
+}
+
+function connectWs() {
+  const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${wsProto}//${location.hostname}:8081`);
+  ws.binaryType = 'blob';
+  ws.onmessage = (ev) => {
+    if (typeof ev.data === 'string') {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'log') appendLog(msg.line);
+      } catch (_) {}
+    } else {
+      const url = URL.createObjectURL(ev.data);
+      document.getElementById('preview').src = url;
+      if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+      lastBlobUrl = url;
+    }
+  };
+  ws.onclose = () => setTimeout(connectWs, 1500);
+}
+
+async function refreshStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const s = await r.json();
+    document.getElementById('socPill').textContent = `SoC: ${s.socModel}`;
+    document.getElementById('npuPill').textContent = s.activeBackend || 'QNN HTP';
+    document.getElementById('fpsPill').textContent = `${(s.fps || 0).toFixed(1)} FPS`;
+    document.getElementById('msPill').textContent = `${(s.lastInferenceMs || 0).toFixed(1)} ms`;
+    const rp = document.getElementById('runStatePill');
+    rp.textContent = s.running ? `Running: ${s.currentScript}` : 'Idle';
+    rp.className = s.running ? 'pill ok' : 'pill';
+    if (document.activeElement !== document.getElementById('backendSel')) {
+      document.getElementById('backendSel').value = s.preferredBackend || 'qnn_htp';
+    }
+  } catch (_) {}
+}
+
+async function switchDir(dir) {
+  currentDir = dir;
+  document.getElementById('tabScripts').className = dir === 'scripts' ? 'active' : '';
+  document.getElementById('tabModels').className = dir === 'models' ? 'active' : '';
+  await loadFileList();
+}
+
+async function loadFileList() {
+  const r = await fetch(`/api/files?dir=${encodeURIComponent(currentDir)}`);
+  const data = await r.json();
+  const list = document.getElementById('fileList');
+  list.innerHTML = '';
+  for (const f of data.files) {
+    const item = document.createElement('div');
+    item.className = 'file-item' + (f.name === currentFile ? ' active' : '');
+    const kb = f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : (f.size / 1024).toFixed(1) + ' KB';
+    item.innerHTML = `<span>${f.name}</span><span class="file-size">${kb}</span>`;
+    item.onclick = () => openFile(currentDir, f.name);
+    list.appendChild(item);
+  }
+}
+
+async function openFile(dir, name) {
+  if (name.endsWith('.onnx') || name.endsWith('.bin')) {
+    appendLog(`[MaixSnap] Binary model: /root/models/${name}`);
+    return;
+  }
+  const r = await fetch(`/api/file?dir=${encodeURIComponent(dir)}&name=${encodeURIComponent(name)}`);
+  if (!r.ok) return;
+  document.getElementById('code').value = await r.text();
+  currentFile = name;
+  document.getElementById('activeFileName').textContent = `${dir}/${name}`;
+  await loadFileList();
+}
+
+async function saveCurrent() {
+  const code = document.getElementById('code').value;
+  await fetch(`/api/file?dir=${encodeURIComponent(currentDir)}&name=${encodeURIComponent(currentFile)}`, {
+    method: 'POST', body: code
+  });
+  appendLog(`[MaixSnap] Saved ${currentDir}/${currentFile}`);
+  await loadFileList();
+}
+
+async function runCode() {
+  const code = document.getElementById('code').value;
+  await fetch(`/api/run?name=${encodeURIComponent(currentFile)}`, {
+    method: 'POST',
+    headers: { 'X-Script-Name': currentFile },
+    body: code
+  });
+}
+
+async function stopCode() {
+  await fetch('/api/stop', { method: 'POST' });
+}
+
+async function newFile() {
+  const name = prompt('New file name:', currentDir === 'scripts' ? 'my_vision.py' : 'custom.mud');
+  if (!name) return;
+  currentFile = name;
+  document.getElementById('activeFileName').textContent = `${currentDir}/${name}`;
+  document.getElementById('code').value = currentDir === 'scripts'
+    ? 'from maix import camera, display, app\n\ncam = camera.Camera(640, 480)\ndisp = display.Display()\n\nwhile not app.need_exit():\n    img = cam.read()\n    if img:\n        disp.show(img)\n'
+    : '[basic]\ntype = onnx\nmodel = model.onnx\n\n[extra]\nmodel_type = yolo11\ninput_type = rgb\n';
+  await saveCurrent();
+}
+
+async function uploadFiles(files) {
+  for (const f of files) {
+    appendLog(`[MaixSnap] Uploading ${f.name} (${(f.size / 1048576).toFixed(2)} MB)...`);
+    await fetch(`/api/file?dir=${encodeURIComponent(currentDir)}&name=${encodeURIComponent(f.name)}`, {
+      method: 'POST', body: f
+    });
+    appendLog(`[MaixSnap] Uploaded ${currentDir}/${f.name}`);
+  }
+  await loadFileList();
+}
+
+document.getElementById('backendSel').addEventListener('change', async (e) => {
+  await fetch('/api/backend', {
+    method: 'POST',
+    body: JSON.stringify({ backend: e.target.value })
+  });
+  appendLog(`[MaixSnap] NPU backend set to ${e.target.value}`);
+});
+
+document.getElementById('code').addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const el = e.target;
+    const s = el.selectionStart;
+    el.value = el.value.substring(0, s) + '    ' + el.value.substring(el.selectionEnd);
+    el.selectionStart = el.selectionEnd = s + 4;
+  } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault(); runCode();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault(); saveCurrent();
+  } else if (e.key === 'Escape') {
+    stopCode();
+  }
+});
+
+// Forward preview pointer events to MaixPy `maix.touchscreen`
+const previewImg = document.getElementById('preview');
+function sendTouch(ev, pressed) {
+  const rect = previewImg.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const nx = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+  const ny = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'touch', nx, ny, pressed }));
+  }
+}
+previewImg.addEventListener('pointerdown', (e) => { dragging = true; sendTouch(e, true); });
+previewImg.addEventListener('pointermove', (e) => { if (dragging) sendTouch(e, true); });
+window.addEventListener('pointerup', (e) => { if (dragging) { dragging = false; sendTouch(e, false); } });
+
+connectWs();
+loadFileList().then(() => openFile('scripts', '01_camera_hud.py'));
+setInterval(refreshStatus, 1000);
+refreshStatus();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Build outputs & Gradle
+.gradle/
+build/
+app/build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Local machine & IDE config
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Signing keys & secrets (never commit!)
+*.keystore
+*.jks
+keystore.properties
+
+# Python caches & temporary model artifacts
+__pycache__/
+*.py[cod]
+maixsnap_models/
+*.onnx
+*.axmodel
+*.cvimodel
